@@ -119,6 +119,14 @@ interface GenerateRequest {
 }
 
 export async function POST(request: NextRequest) {
+  // ── Demo mode: live generation off — never call the paid API ──────────────
+  if (process.env.NEXT_PUBLIC_LIVE_GENERATION !== "true") {
+    return NextResponse.json(
+      { error: "Live generation is turned off in this demo." },
+      { status: 503 }
+    );
+  }
+
   // ── Rate limiting ──────────────────────────────────────────────────────────
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??

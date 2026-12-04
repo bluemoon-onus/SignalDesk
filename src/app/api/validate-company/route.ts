@@ -4,8 +4,9 @@ import Anthropic from "@anthropic-ai/sdk";
 export async function POST(request: NextRequest) {
   const apiKey = process.env.ANTHROPIC_API_KEY;
 
-  // If no API key configured, assume company is valid (don't block the user)
-  if (!apiKey || apiKey.startsWith("sk-ant-api03-replace")) {
+  // If live generation is off or no API key configured, assume company is valid
+  // (don't block the user, and never call the paid API)
+  if (process.env.NEXT_PUBLIC_LIVE_GENERATION !== "true" || !apiKey || apiKey.startsWith("sk-ant-api03-replace")) {
     return NextResponse.json({ recognized: true, normalizedName: "", confidence: "high" });
   }
 

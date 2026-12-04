@@ -2,8 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  ArrowRight,
   CheckCircle2,
   Circle,
   Loader2,
@@ -16,7 +18,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/language-context";
 import { saveBrief } from "@/lib/brief-store";
+import { accountList } from "@/data/accounts";
 import type { AccountBrief } from "@/types";
+
+// Live AI generation calls a paid API. It is off unless NEXT_PUBLIC_LIVE_GENERATION=true;
+// while off, the button shows the pre-generated sample briefs instead.
+const LIVE_GENERATION = process.env.NEXT_PUBLIC_LIVE_GENERATION === "true";
 
 // ─── Industry options ─────────────────────────────────────────────────────────
 const INDUSTRIES = [
@@ -97,7 +104,7 @@ export function GenerateModal({ variant = "sidebar" }: { variant?: "sidebar" | "
 
   // Fetch quota when modal opens
   useEffect(() => {
-    if (!open) return;
+    if (!open || !LIVE_GENERATION) return;
     fetch("/api/quota")
       .then((r) => r.json())
       .then((data: { remaining: number; limit: number }) => setQuota(data))
@@ -234,7 +241,62 @@ export function GenerateModal({ variant = "sidebar" }: { variant?: "sidebar" | "
     );
   };
 
-  const modalContent = open ? (
+  const demoContent = open && !LIVE_GENERATION ? (
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm lg:p-8"
+      onClick={handleClose}
+    >
+      <div className="w-full max-w-2xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-4 flex items-center justify-between">
+          <div className="space-y-1">
+            <div className="font-mono text-[10px] uppercase tracking-[0.26em] text-slate-400">{t("gen.label")}</div>
+            <h2 className="text-xl font-semibold text-white">{t("gen.title")}</h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="rounded-xl border border-white/10 bg-white/5 p-2 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <Card className="border-white/10 bg-slate-900">
+          <CardHeader className="space-y-3">
+            <div className="flex items-center gap-3">
+              <Sparkles className="h-5 w-5 shrink-0 text-emerald-400" />
+              <CardTitle className="text-xl text-white">{t("gen.demo.title")}</CardTitle>
+              <span className="ml-auto shrink-0 rounded-full border border-emerald-300/40 bg-emerald-400/10 px-2 py-0.5 text-xs font-semibold text-emerald-300">
+                {t("gen.demo.badge")}
+              </span>
+            </div>
+            <CardDescription className="text-slate-400">{t("gen.demo.body")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {accountList.map((acct) => (
+                <li key={acct.id}>
+                  <Link
+                    href={`/${acct.id}/snapshot`}
+                    onClick={() => setOpen(false)}
+                    className="group flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 transition-colors hover:border-white/25 hover:bg-white/10"
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-white">{acct.company}</div>
+                      <div className="truncate text-xs text-slate-500">{acct.industry}</div>
+                    </div>
+                    <ArrowRight className="ml-auto h-4 w-4 shrink-0 text-slate-500 transition-colors group-hover:text-emerald-400" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  ) : null;
+
+  const modalContent = open && LIVE_GENERATION ? (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/70 p-4 backdrop-blur-sm lg:p-8">
       <div className="w-full max-w-2xl">
 
@@ -492,7 +554,9 @@ export function GenerateModal({ variant = "sidebar" }: { variant?: "sidebar" | "
                   : "Get a free AI strategy brief for any target account"}
               </p>
               <p className="text-xl text-slate-400">
-                {lang === "ko"
+                {!LIVE_GENERATION
+                  ? t("gen.demo.cta_sub")
+                  : lang === "ko"
                   ? "2분안에 무료 분석 · AI가 즉시 생성 · 하루 5회 무료"
                   : "Free analysis in 2 min · AI-generated · 5 free per day"}
               </p>
@@ -519,7 +583,7 @@ export function GenerateModal({ variant = "sidebar" }: { variant?: "sidebar" | "
         </button>
       )}
 
-      {mounted && createPortal(modalContent, document.body)}
+      {mounted && createPortal(LIVE_GENERATION ? modalContent : demoContent, document.body)}
     </>
   );
 }
